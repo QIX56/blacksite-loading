@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Blacksite</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Garry's Mod loading screen (set with sv_loadingurl).
+  Written for GMod's embedded browser: ES5 only, -webkit- prefixes kept,
+  no external fonts or scripts, so it works on the default (Awesomium) branch
+  as well as the x86-64 (Chromium) branch.
+-->
+<style>
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%;
+  overflow: hidden; background: #050505; color: #d8d8d8;
+  font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+}
+.slide {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background-position: center center; background-size: cover; background-repeat: no-repeat;
+  opacity: 0;
+  -webkit-transition: opacity 2s ease-in-out; transition: opacity 2s ease-in-out;
+  -webkit-transform: scale(1.0); transform: scale(1.0);
+}
+.slide.on { opacity: 1; }
+.slide.drift {
+  -webkit-transform: scale(1.06); transform: scale(1.06);
+  -webkit-transition: opacity 2s ease-in-out, -webkit-transform 12s linear;
+  transition: opacity 2s ease-in-out, transform 12s linear;
+}
+#s1 { background-image: url("img/blacksite-1.png"); }
+#s2 { background-image: url("img/blacksite-2.png"); }
+#s3 { background-image: url("img/blacksite-3.png"); }
+
+/* Darken the bottom edge so the status text reads over bright frames (image 3). */
+.shade {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 32%;
+  background: -webkit-linear-gradient(top, rgba(0,0,0,0) 0%, rgba(0,0,0,.75) 100%);
+  background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,.75) 100%);
+}
+
+/* Bottom right, clear of the BLACKSITE sign baked into the bottom left of every image. */
+.hud {
+  position: absolute; right: 4%; bottom: 6%; width: 34%; min-width: 280px;
+  text-align: right;
+}
+.map { font-size: 13px; letter-spacing: 3px; text-transform: uppercase; color: #8c8c8c; }
+.map b { color: #e6e6e6; font-weight: 600; }
+.status {
+  margin-top: 10px; font-size: 15px; color: #e6e6e6;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.file {
+  margin-top: 4px; font-size: 12px; color: #7a7a7a; height: 16px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-family: Consolas, "Courier New", monospace;
+}
+.bar { margin-top: 10px; height: 3px; background: rgba(255,255,255,.12); }
+.bar i {
+  display: block; height: 100%; width: 0%; background: #d21f1f;
+  box-shadow: 0 0 8px rgba(255,40,40,.8);
+  -webkit-transition: width .4s ease-out; transition: width .4s ease-out;
+}
+.count { margin-top: 6px; font-size: 11px; letter-spacing: 2px; color: #7a7a7a; font-family: Consolas, "Courier New", monospace; }
+</style>
+</head>
+<body>
+<div class="slide" id="s1"></div>
+<div class="slide" id="s2"></div>
+<div class="slide" id="s3"></div>
+<div class="shade"></div>
+
+<div class="hud">
+  <div class="map" id="map">Connecting</div>
+  <div class="status" id="status">Establishing connection…</div>
+  <div class="file" id="file"></div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="count" id="count"></div>
+</div>
+
+<script>
+(function () {
+  var slides = [document.getElementById("s1"), document.getElementById("s2"), document.getElementById("s3")];
+  var current = 0;
+  var SLIDE_MS = 8000;
+
+  function show(i) {
+    var s = slides[i];
+    s.className = "slide on";
+    // Start the slow push-in on the next frame so the transition runs.
+    setTimeout(function () { s.className = "slide on drift"; }, 50);
+  }
+  function hide(i) {
+    var s = slides[i];
+    s.className = "slide";
+  }
+
+  show(0);
+  setInterval(function () {
+    var next = (current + 1) % slides.length;
+    show(next);
+    var prev = current;
+    setTimeout(function () { hide(prev); }, 2000); // after the crossfade
+    current = next;
+  }, SLIDE_MS);
+
+  var el = {
+    map: document.getElementById("map"),
+    status: document.getElementById("status"),
+    file: document.getElementById("file"),
+    bar: document.getElementById("bar"),
+    count: document.getElementById("count")
+  };
+  var total = 0, needed = 0;
+
+  function setText(node, text) {
+    node.textContent !== undefined ? (node.textContent = text) : (node.innerText = text);
+  }
+  function updateProgress() {
+    if (total > 0) {
+      var done = Math.max(0, total - needed);
+      el.bar.style.width = Math.min(100, (done / total) * 100) + "%";
+      setText(el.count, done + " / " + total + " FILES");
+    }
+  }
+
+  // Hooks Garry's Mod calls on the loading page.
+  window.GameDetails = function (servername, serverurl, mapname, maxplayers, steamid, gamemode) {
+    el.map.innerHTML = "";
+    var label = document.createTextNode("Map ");
+    var name = document.createElement("b");
+    setText(name, mapname || "unknown");
+    el.map.appendChild(label);
+    el.map.appendChild(name);
+  };
+  window.SetStatusChanged = function (status) {
+    setText(el.status, status);
+    if (status === "Sending client info...") {
+      el.bar.style.width = "100%";
+      setText(el.file, "");
+    }
+  };
+  window.SetFilesTotal = function (t) { total = t; updateProgress(); };
+  window.SetFilesNeeded = function (n) { needed = n; updateProgress(); };
+  window.DownloadingFile = function (fileName) {
+    setText(el.file, fileName);
+  };
+})();
+</script>
+</body>
+</html>
