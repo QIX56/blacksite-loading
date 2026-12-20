@@ -84,6 +84,8 @@ html, body {
   <div class="count" id="count"></div>
 </div>
 
+<audio id="bgm" loop preload="auto" src="music/track.mp3"></audio>
+
 <script>
 (function () {
   var slides = [document.getElementById("s1"), document.getElementById("s2"), document.getElementById("s3"), document.getElementById("s4"), document.getElementById("s5")];
@@ -151,6 +153,15 @@ html, body {
   window.DownloadingFile = function (fileName) {
     setText(el.file, fileName);
   };
+})();
+
+// Background music. Add a track you have the rights to at music/track.mp3.
+(function () {
+  var bgm = document.getElementById("bgm");
+  if (!bgm) return;
+  bgm.volume = 0.35;
+  var p = bgm.play();
+  if (p && p.catch) { p.catch(function () { /* Autoplay blocked or no file: stay silent. */ }); }
 })();
 </script>
 </body>
